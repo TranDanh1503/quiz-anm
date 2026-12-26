@@ -334,6 +334,20 @@ h1 { font-size: clamp(28px, 3.15vw, 40px); font-weight: 760; letter-spacing: -.0
 .settings-list dt, .score-list dt { font-size: 13px; color: var(--muted); margin-bottom: 3px; }
 .settings-list dd, .score-list dd { font-size: 17px; font-weight: 750; }
 .action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 17px; }
+.order-choices { display: grid; gap: 8px; }
+.order-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.order-choice h3 { font-size: 14px; }
+.order-choice p { margin: 2px 0 0; font-size: 13px; }
+.order-choice .button { min-height: 36px; padding: 6px 10px; font-size: 13px; }
 
 .assessment.with-navigator { display: grid; grid-template-columns: minmax(0, 1fr) 224px; align-items: start; gap: 13px; }
 .question-meta { display: flex; justify-content: space-between; gap: 8px; font-weight: 650; font-size: 13px; color: var(--muted); margin-bottom: 10px; }

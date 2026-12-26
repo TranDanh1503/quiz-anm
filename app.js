@@ -3,7 +3,8 @@
 const { topics, questions, terms } = window.quizBank;
 const questionById = new Map(questions.map(question => [question.id, question]));
 const topicById = new Map(topics.map(topic => [topic.id, topic.name]));
-const storageKey = 'quiz-anm-v1';
+const storageKey = 'quiz-anm-v2';
+const legacyStorageKey = 'quiz-anm-v1';
 const quickCount = 10;
 const examCount = 40;
 const examMinutes = 45;
@@ -12,7 +13,10 @@ const main = document.querySelector('#main');
 const announcement = document.querySelector('#announcement');
 const submitDialog = document.querySelector('#submit-dialog');
 const routes = new Set(['home', 'quick', 'exam', 'all', 'practice', 'test', 'cards']);
-const modeNames = { quick: 'Ôn nhanh', all: 'Ôn tất cả', retry: 'Luyện câu sai', exam: 'Thi thử' };
+const modeNames = {
+  quick: 'Ôn nhanh', all: 'Ôn tất cả', allRandom: 'Ôn tất cả ngẫu nhiên',
+  retry: 'Luyện câu sai', exam: 'Thi thử',
+};
 const numberFormat = new Intl.NumberFormat('vi-VN');
 let storageAvailable = true;
 let activeRoute;
@@ -20,15 +24,28 @@ let state = readState();
 
 function emptyState() {
   return {
-    seen: {}, wrong: {}, learned: {}, quick: null, exam: null, all: null, retry: null,
+    seen: {}, wrong: {}, learned: {}, quick: null, exam: null, all: null, allRandom: null, retry: null,
     activePractice: 'quick', latest: null, cards: { index: 0, reverse: false, revealed: false, attempt: null },
   };
 }
 
 function readState() {
   try {
-    const stored = JSON.parse(localStorage.getItem(storageKey));
-    return { ...emptyState(), ...stored };
+    const stored = JSON.parse(localStorage.getItem(storageKey) ?? localStorage.getItem(legacyStorageKey));
+    const saved = { ...emptyState(), ...stored };
+    for (const mode of ['all', 'allRandom']) {
+      const session = saved[mode];
+      if (!session) continue;
+      const existing = new Set(session.ids);
+      const added = questions.filter(question => !existing.has(question.id));
+      if (!added.length) continue;
+      if (session.finished) {
+        session.index = session.ids.length;
+        session.finished = false;
+      }
+      session.ids.push(...(mode === 'allRandom' ? sampleQuestions(added) : added.map(question => question.id)));
+    }
+    return saved;
   } catch {
     return emptyState();
   }
@@ -80,6 +97,12 @@ function showPage(title, description, content, back = 'home', backText = 'Tổng
   return '<div class="inner-page"><a class="back-link" href="#' + back + '">' +
     icon('left') + backText + '</a><header class="page-heading"><h1>' + title + '</h1><p>' +
     description + '</p></header>' + content + '</div>';
+}
+
+function practiceRoute(mode) {
+  if (mode === 'allRandom') return 'all';
+  if (mode === 'retry') return 'home';
+  return mode;
 }
 
 function resumeLabel() {
@@ -178,18 +201,26 @@ function examSetup() {
     '<div class="action-row">' + actions + '</div></div>');
 }
 
+function allOrderOption(mode, title) {
+  const session = state[mode];
+  const inProgress = session && !session.finished;
+  const completed = Object.keys(session?.answers || {}).length;
+  const label = inProgress ? 'Tiếp tục' : session ? 'Ôn lại' : 'Bắt đầu';
+  return '<section class="order-choice" aria-labelledby="order-' + mode + '"><div>' +
+    '<h3 id="order-' + mode + '">' + title + '</h3><p>' + completed + ' / ' + questions.length +
+    ' câu đã làm</p></div>' +
+    button(label, inProgress ? 'open-practice' : 'start-all',
+      { value: mode, type: mode === 'allRandom' ? 'primary' : 'secondary', trailing: icon('right') }) +
+    '</section>';
+}
+
 function allSetup() {
-  const completed = Object.keys(state.all?.answers || {}).length;
   const learned = Object.keys(state.learned).length;
-  const questionsAction = state.all && !state.all.finished ?
-    button('Tiếp tục trắc nghiệm', 'open-practice', { value: 'all', type: 'primary', trailing: icon('right') }) :
-    button(state.all ? 'Ôn lại trắc nghiệm' : 'Bắt đầu trắc nghiệm', 'start-all',
-      { type: 'primary', trailing: icon('right') });
-  return showPage('Ôn tất cả', 'Ôn trọn bộ câu hỏi và thuật ngữ trong hai file Word.',
+  return showPage('Ôn tất cả', 'Ôn trọn bộ câu hỏi và thuật ngữ trong tài liệu.',
     '<div class="option-grid"><section class="setup-card"><div class="setup-icon">' + icon('layers') +
-    '</div><h2>Trắc nghiệm</h2><p>' + completed + ' / ' + questions.length + ' câu trong lượt ôn toàn bộ.</p>' +
-    progressBar(completed, questions.length, 'Tiến độ lượt ôn toàn bộ') +
-    '<div class="action-row">' + questionsAction + '</div></section>' +
+    '</div><h2>Trắc nghiệm</h2><p>Làm đủ ' + questions.length + ' câu theo thứ tự bạn chọn.</p>' +
+    '<div class="order-choices">' + allOrderOption('all', 'Theo thứ tự tài liệu') +
+    allOrderOption('allRandom', 'Trộn ngẫu nhiên') + '</div></section>' +
     '<section class="setup-card"><div class="setup-icon setup-icon-mint">' + icon('cards') +
     '</div><h2>Thuật ngữ</h2><p>' + learned + ' / ' + terms.length + ' thẻ đã lật.</p>' +
     progressBar(learned, terms.length, 'Tiến độ thuật ngữ') + '<div class="action-row">' +
@@ -201,7 +232,7 @@ function newSession(ids, topic = 'mixed') {
   return { ids, topic, index: 0, answers: {}, flagged: {}, finished: false };
 }
 
-function sampleQuestions(source, count) {
+function sampleQuestions(source, count = source.length) {
   const ids = source.map(question => question.id);
   for (let i = ids.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -277,7 +308,7 @@ function assessment(mode, session) {
   const total = session.ids.length;
   const last = session.index === total - 1;
   const answered = Object.keys(session.answers).length;
-  const back = mode === 'retry' ? 'home' : mode;
+  const back = practiceRoute(mode);
   const section = '<div class="assessment' + (isExam ? ' with-navigator' : '') + '">' +
     '<section class="question-panel"><div class="question-meta"><span>' +
     escapeText(topicById.get(question.topic)) + '</span><span>Câu ' + (session.index + 1) + ' / ' + total +
@@ -305,7 +336,7 @@ function results(mode, session) {
   const wrong = answered - correct;
   const unanswered = session.ids.length - answered;
   const percent = Math.round(correct / session.ids.length * 100);
-  const back = mode === 'retry' ? 'home' : mode;
+  const back = practiceRoute(mode);
   const primary = wrong ? button('Làm lại câu sai', 'retry-current', { type: 'primary', value: mode }) :
     linkButton('Về tổng quan', 'home', 'primary');
   const review = session.ids.map((id, index) => {
@@ -414,7 +445,7 @@ function render(resetPosition = false, heading = false) {
   } else {
     app.innerHTML = pages[activeRoute]();
   }
-  const nav = { test: 'exam', practice: state.activePractice === 'retry' ? 'home' : state.activePractice, cards: 'all' };
+  const nav = { test: 'exam', practice: practiceRoute(state.activePractice), cards: 'all' };
   for (const link of document.querySelectorAll('[data-nav]')) {
     if (link.dataset.nav === (nav[activeRoute] || activeRoute)) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -529,7 +560,11 @@ const actions = {
     save();
     navigate('test');
   },
-  'start-all': () => startPractice('all', newSession(questions.map(question => question.id))),
+  'start-all': control => {
+    const random = control.dataset.value === 'allRandom';
+    const ids = random ? sampleQuestions(questions) : questions.map(question => question.id);
+    startPractice(random ? 'allRandom' : 'all', newSession(ids));
+  },
   'open-practice': control => openPractice(control.dataset.value),
   'open-cards': openCards,
   'resume-latest': () => {
