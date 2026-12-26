@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7fb">
+  <title>Quiz ANM · Ôn tập an ninh mạng</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="bank.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-action="skip-main">Đến nội dung</a>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="#home" aria-label="Quiz ANM, trang chủ">
+        <span class="brand-mark" aria-hidden="true"><span class="icon icon-shield"></span></span>
+        <span class="brand-text">Quiz <strong>ANM</strong></span>
+      </a>
+      <nav class="side-nav" aria-label="Điều hướng">
+        <a href="#home" data-nav="home"><span class="icon icon-home" aria-hidden="true"></span>Tổng quan</a>
+        <a href="#quick" data-nav="quick"><span class="icon icon-bolt" aria-hidden="true"></span>Ôn nhanh</a>
+        <a href="#exam" data-nav="exam"><span class="icon icon-timer" aria-hidden="true"></span>Thi thử</a>
+        <a href="#all" data-nav="all"><span class="icon icon-layers" aria-hidden="true"></span>Ôn tất cả</a>
+      </nav>
+      <div class="sidebar-footer"><span class="icon icon-lock" aria-hidden="true"></span><span id="storage-note">Lưu trên thiết bị này</span></div>
+    </aside>
+
+    <main id="main" class="main" tabindex="-1">
+      <div id="app" class="content"></div>
+    </main>
+  </div>
+  <dialog id="submit-dialog" aria-labelledby="submit-title">
+    <form method="dialog">
+      <h2 id="submit-title">Nộp bài thi?</h2>
+      <p id="submit-note"></p>
+      <div class="dialog-actions">
+        <button class="button button-secondary" value="cancel" autofocus>Làm tiếp</button>
+        <button class="button button-primary" value="submit">Nộp bài</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="announcement" class="visually-hidden" role="status"></div>
+</body>
+</html>
