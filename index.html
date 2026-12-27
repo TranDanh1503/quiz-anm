@@ -5,7 +5,40 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7fb">
   <title>Quiz ANM · Ôn tập an ninh mạng</title>
-  <link rel="stylesheet" href="styles.css?v=2">
+  <script>
+    (() => {
+      const key = 'quiz-anm-theme';
+      const system = matchMedia('(prefers-color-scheme: dark)');
+      const root = document.documentElement;
+      const themeColor = document.querySelector('meta[name="theme-color"]');
+      let choice;
+      try { choice = localStorage.getItem(key); } catch {}
+
+      function applyTheme() {
+        const dark = choice === 'dark' || (choice !== 'light' && system.matches);
+        root.dataset.theme = dark ? 'dark' : 'light';
+        themeColor.content = dark ? '#10121e' : '#f6f7fb';
+        document.querySelector('#theme-toggle')?.setAttribute('aria-pressed', String(dark));
+      }
+
+      applyTheme();
+      system.addEventListener('change', applyTheme);
+      window.addEventListener('storage', event => {
+        if (event.key !== key) return;
+        choice = event.newValue;
+        applyTheme();
+      });
+      document.addEventListener('DOMContentLoaded', () => {
+        document.querySelector('#theme-toggle').addEventListener('click', () => {
+          choice = root.dataset.theme === 'dark' ? 'light' : 'dark';
+          try { localStorage.setItem(key, choice); } catch {}
+          applyTheme();
+        });
+        applyTheme();
+      });
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css?v=3">
   <script defer src="bank.js?v=2"></script>
   <script defer src="app.js?v=2"></script>
 </head>
@@ -13,10 +46,15 @@
   <a class="skip-link" href="#main" data-action="skip-main">Đến nội dung</a>
   <div class="layout">
     <aside class="sidebar">
-      <a class="brand" href="#home" aria-label="Quiz ANM, trang chủ">
-        <span class="brand-mark" aria-hidden="true"><span class="icon icon-shield"></span></span>
-        <span class="brand-text">Quiz <strong>ANM</strong></span>
-      </a>
+      <div class="sidebar-header">
+        <a class="brand" href="#home" aria-label="Quiz ANM, trang chủ">
+          <span class="brand-mark" aria-hidden="true"><span class="icon icon-shield"></span></span>
+          <span class="brand-text">Quiz <strong>ANM</strong></span>
+        </a>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Chế độ tối" aria-pressed="false" title="Chế độ tối">
+          <span class="theme-icon" aria-hidden="true"></span>
+        </button>
+      </div>
       <nav class="side-nav" aria-label="Điều hướng">
         <a href="#home" data-nav="home"><span class="icon icon-home" aria-hidden="true"></span>Tổng quan</a>
         <a href="#quick" data-nav="quick"><span class="icon icon-bolt" aria-hidden="true"></span>Ôn nhanh</a>
