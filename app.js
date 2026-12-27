@@ -1,10 +1,10 @@
 'use strict';
 
-const { topics, questions, terms } = window.quizBank;
-const questionById = new Map(questions.map(question => [question.id, question]));
+const { topics, questions, retiredQuestions = [], terms } = window.quizBank;
+const questionById = new Map([...questions, ...retiredQuestions].map(question => [question.id, question]));
+const replacementById = new Map(retiredQuestions.map(question => [question.id, question.replacementId]));
 const topicById = new Map(topics.map(topic => [topic.id, topic.name]));
-const storageKey = 'quiz-anm-v2';
-const legacyStorageKey = 'quiz-anm-v1';
+const storageKey = 'quiz-anm-v3';
 const quickCount = 10;
 const examCount = 40;
 const examMinutes = 45;
@@ -31,11 +31,14 @@ function emptyState() {
 
 function readState() {
   try {
-    const stored = JSON.parse(localStorage.getItem(storageKey) ?? localStorage.getItem(legacyStorageKey));
+    const stored = JSON.parse(localStorage.getItem(storageKey) ??
+      localStorage.getItem('quiz-anm-v2') ?? localStorage.getItem('quiz-anm-v1'));
     const saved = { ...emptyState(), ...stored };
+    mergeQuestionProgress(saved);
     for (const mode of ['all', 'allRandom']) {
       const session = saved[mode];
       if (!session) continue;
+      removeDuplicatesFromFullSession(session);
       const existing = new Set(session.ids);
       const added = questions.filter(question => !existing.has(question.id));
       if (!added.length) continue;
@@ -48,6 +51,33 @@ function readState() {
     return saved;
   } catch {
     return emptyState();
+  }
+}
+
+function mergeQuestionProgress(saved) {
+  const previouslySeen = { ...saved.seen };
+  for (const [id, replacementId] of replacementById) {
+    if (previouslySeen[id] && !previouslySeen[replacementId]) {
+      if (!saved.wrong[id]) delete saved.wrong[replacementId];
+      else if (!saved.seen[replacementId]) saved.wrong[replacementId] = true;
+      saved.seen[replacementId] = true;
+    }
+    delete saved.seen[id];
+    delete saved.wrong[id];
+  }
+}
+
+function removeDuplicatesFromFullSession(session) {
+  if (!session.ids.some(id => replacementById.has(id))) return;
+  const index = session.ids.slice(0, session.index).filter(id => !replacementById.has(id)).length;
+  session.ids = session.ids.filter(id => !replacementById.has(id));
+  session.index = Math.max(0, Math.min(index, session.ids.length - 1));
+  for (const [id, replacementId] of replacementById) {
+    if (session.answers[id] === questionById.get(id).correct &&
+      !Object.hasOwn(session.answers, replacementId)) {
+      session.answers[replacementId] = questionById.get(replacementId).correct;
+    }
+    delete session.answers[id];
   }
 }
 
@@ -242,9 +272,10 @@ function sampleQuestions(source, count = source.length) {
 }
 
 function updateProgress(question, answer) {
-  state.seen[question.id] = true;
-  if (answer === question.correct) delete state.wrong[question.id];
-  else state.wrong[question.id] = true;
+  const id = replacementById.get(question.id) ?? question.id;
+  state.seen[id] = true;
+  if (answer === question.correct) delete state.wrong[id];
+  else state.wrong[id] = true;
 }
 
 function startPractice(mode, session) {
