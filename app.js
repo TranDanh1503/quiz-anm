@@ -4,7 +4,7 @@ const { topics, questions, retiredQuestions = [], terms } = window.quizBank;
 const questionById = new Map([...questions, ...retiredQuestions].map(question => [question.id, question]));
 const replacementById = new Map(retiredQuestions.map(question => [question.id, question.replacementId]));
 const topicById = new Map(topics.map(topic => [topic.id, topic.name]));
-const storageKey = 'quiz-anm-v3';
+const storageKey = 'quiz-anm-v4';
 const quickCount = 10;
 const examCount = 40;
 const examMinutes = 45;
@@ -31,7 +31,7 @@ function emptyState() {
 
 function readState() {
   try {
-    const stored = JSON.parse(localStorage.getItem(storageKey) ??
+    const stored = JSON.parse(localStorage.getItem(storageKey) ?? localStorage.getItem('quiz-anm-v3') ??
       localStorage.getItem('quiz-anm-v2') ?? localStorage.getItem('quiz-anm-v1'));
     const saved = { ...emptyState(), ...stored };
     mergeQuestionProgress(saved);
@@ -142,13 +142,12 @@ function resumeLabel() {
   return '';
 }
 
-function modeCard(name, title, detail, description, action) {
+function modeCard(name, title, detail, description) {
   const modeIcon = { quick: 'bolt', exam: 'timer', all: 'layers' };
-  return '<a href="#' + name + '" class="mode-card mode-' + name + '">' +
-    '<div class="mode-card-top"><span class="mode-icon">' + icon(modeIcon[name]) +
-    '</span><span class="mode-detail">' + detail + '</span></div>' +
-    '<h3>' + title + '</h3><p>' + description + '</p>' +
-    '<span class="mode-link">' + action + icon('right') + '</span></a>';
+  return '<a href="#' + name + '" class="mode-card">' +
+    '<div class="mode-card-top"><span class="mode-icon">' + icon(modeIcon[name]) + '</span>' +
+    '<h3>' + title + '</h3></div><p>' + description + '</p>' +
+    '<span class="mode-link"><span>' + detail + '</span>' + icon('right') + '</span></a>';
 }
 
 function progressSummary() {
@@ -156,9 +155,9 @@ function progressSummary() {
   const learned = Object.keys(state.learned).length;
   const wrong = Object.keys(state.wrong).length;
   return '<section class="progress-section" aria-labelledby="progress-title">' +
-    '<div class="section-heading"><h2 id="progress-title">Tiến độ của bạn</h2><span class="section-note">' +
-    numberFormat.format(seen + learned) + ' / ' + (questions.length + terms.length) + ' mục đã ôn</span></div>' +
-    '<div class="progress-card">' +
+    '<div class="progress-heading"><h2 id="progress-title">Tiến độ ôn tập</h2><p>' +
+    '<strong>' + numberFormat.format(seen + learned) + '</strong> / ' +
+    numberFormat.format(questions.length + terms.length) + ' mục đã ôn</p></div>' + '<div class="progress-card">' +
     '<div class="progress-item"><div class="progress-label"><span>Trắc nghiệm</span><strong>' +
     seen + '<span> / ' + questions.length + '</span></strong></div>' +
     progressBar(seen, questions.length, 'Trắc nghiệm đã ôn') + '</div>' +
@@ -171,28 +170,22 @@ function progressSummary() {
 
 function home() {
   const resume = resumeLabel();
-  return '<header class="dashboard-heading"><div><h1>Ôn tập An ninh mạng</h1>' +
-    '<p>Trắc nghiệm và thuật ngữ từ bộ tài liệu của bạn.</p></div>' +
-    '<span class="library-count">' + icon('layers') + '<span>' + questions.length +
-    ' câu hỏi <span class="count-dot">·</span> ' + terms.length + ' thuật ngữ</span></span></header>' +
-    '<section class="hero" aria-labelledby="hero-title"><div class="hero-content">' +
-    '<h2 id="hero-title">' + (resume ? 'Tiếp tục ôn tập' : 'Bắt đầu lượt ôn đầu tiên') + '</h2>' +
-    '<p>' + (resume ? 'Đang ôn dở: ' + resume + '. Tiếp tục từ chỗ bạn đã dừng.' :
-      'Làm một lượt 10 câu để xem bạn đã nắm được những gì.') + '</p>' +
+  return '<header class="dashboard-heading"><h1>Ôn tập An ninh mạng</h1>' +
+    '<p>' + questions.length + ' câu hỏi <span aria-hidden="true">·</span> ' + terms.length + ' thuật ngữ</p></header>' +
+    '<div class="dashboard-overview"><section class="hero" aria-labelledby="hero-title"><div class="hero-content">' +
+    '<h2 id="hero-title">' + (resume ? 'Tiếp tục lượt ôn' : 'Bắt đầu ôn tập') + '</h2>' +
+    '<p>' + (resume ? escapeText(resume) + ' đang làm dở' : 'Chọn một chủ đề và luyện tối đa 10 câu mỗi lượt.') + '</p>' +
     (resume ? button('Tiếp tục ôn', 'resume-latest', { type: 'hero', trailing: icon('right') }) :
-      '<a class="button button-hero" href="#quick">Bắt đầu ôn nhanh' + icon('right') + '</a>') + '</div>' +
-    '<div class="hero-art" aria-hidden="true"><i class="orbit orbit-one"></i><i class="orbit orbit-two"></i>' +
-    '<i class="orbit orbit-three"></i><i class="art-dot dot-one"></i><i class="art-dot dot-two"></i>' +
-    '<i class="art-dot dot-three"></i><i class="art-plus plus-one"></i><i class="art-plus plus-two"></i>' +
-    '<div class="hero-shield"><div class="shield-trim"><div class="shield-face"></div></div>' +
-    '<span class="shield-check"></span></div></div></section>' +
+      '<a class="button button-hero" href="#quick">Ôn nhanh' + icon('right') + '</a>') +
+    '</div></section>' + progressSummary() + '</div>' +
     '<section class="modes-section" aria-labelledby="modes-title"><div class="section-heading">' +
     '<h2 id="modes-title">Chế độ ôn tập</h2></div><div class="mode-grid">' +
-    modeCard('quick', 'Ôn nhanh', 'Tối đa 10 câu', 'Chọn chủ đề và biết đúng sai ngay sau mỗi câu.', 'Chọn chủ đề') +
+    modeCard('quick', 'Ôn nhanh', 'Tối đa 10 câu', 'Chọn chủ đề, sau đó xem đáp án ngay khi trả lời.') +
     modeCard('exam', 'Thi thử', examCount + ' câu · ' + examMinutes + ' phút',
-      'Làm đề ngẫu nhiên có đồng hồ, xem điểm sau khi nộp.', 'Vào thi thử') +
-    modeCard('all', 'Ôn tất cả', 'Toàn bộ tài liệu', 'Ôn đủ câu hỏi và thuật ngữ, lưu lại chỗ đang dở.', 'Mở bộ ôn') +
-    '</div></section>' + progressSummary();
+      'Làm đề ngẫu nhiên và xem kết quả sau khi nộp bài.') +
+    modeCard('all', 'Ôn tất cả', questions.length + ' câu · ' + terms.length + ' thẻ',
+      'Luyện trắc nghiệm theo thứ tự hoặc xáo trộn, rồi ôn thuật ngữ.') +
+    '</div></section>';
 }
 
 function topicCard(id, name, count) {
